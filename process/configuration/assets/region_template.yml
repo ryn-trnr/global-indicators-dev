@@ -609,6 +609,10 @@ notes:
 #   ## Set 'publication_ready' to true once you have checked results, updated the
 #   ## summary and are ready to publish; before then, it should be false.
 #   publication_ready: false
+#   ## Whether to include the optional flood prone areas indicator in PDF
+#   ## reports.  This is off by default; flood estimates are still calculated
+#   ## and exported when a flood dataset is configured.
+#   include_flood_risk: false
 #   ## Select a basemap for the study region report.
 #   ## Options are 'satellite' (recent cloudless composite image of Sentinel-2
 #   ## satellite imagery to view the urban fabric, https://s2maps.eu by EOX IT

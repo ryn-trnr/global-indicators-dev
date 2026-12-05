@@ -137,7 +137,7 @@ A...
 Score of access to fresh food market, convenience and public transport within 400m using an active transport routable street network (/3)
 
 ### Access to blue space
-Percentage of population with walking access within 400m of blue space, including rivers, streams, canals, drains, lakes, ponds, reservoirs, wetlands, bays, beaches, marinas and open-water swimming areas. Swimming pools, water parks, glaciers, wastewater treatment plants, water works, water tagged as wastewater or sewage, and private or otherwise inaccessible water are excluded.
+Percentage of population with walking access within 400m of blue space, including rivers, streams, lakes, ponds, reservoirs, wetlands, bays, beaches, marinas and open-water swimming areas. Canals, drains, ditches, derelict canals, stormwater basins, salt ponds, swimming pools, water parks, glaciers, submerged rocks and shoals, wastewater treatment plants and water works, water tagged as wastewater or sewage, and private or otherwise inaccessible water are excluded. Water quality is not assessed.
 
 ## Walkability
 ### Walkability index

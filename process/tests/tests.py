@@ -1271,11 +1271,17 @@ class tests(unittest.TestCase):
         oss = ghsci.osm_open_space_config({})
         polygon, line = osa.blue_space_criteria(oss)
         # linear water is included as line geometry, which is the whole point:
-        # canals and drains are commonly mapped as ways and never reach the
+        # rivers and streams are commonly mapped as ways and never reach the
         # polygon table the open space pipeline is built from
-        self.assertIn('canal', line)
-        self.assertIn('drain', line)
+        self.assertIn('river', line)
+        self.assertIn('stream', line)
         self.assertIn('waterway', polygon)
+        # canals, drains and ditches are engineered drainage rather than
+        # accessible blue space, so they are absent from the inclusion rule
+        # (they appear only in the appended exclusion clause)
+        line_inclusion = line.split('AND NOT COALESCE')[0]
+        for tag in ('canal', 'drain', 'ditch', 'derelict_canal'):
+            self.assertNotIn(tag, line_inclusion)
         # an exclusion compared against a null tag yields null, not false, so it
         # must be coalesced or every feature lacking the tag is discarded
         for criteria in (polygon, line):
@@ -1286,6 +1292,16 @@ class tests(unittest.TestCase):
             self.assertIn('water_works', criteria)
             self.assertIn('wastewater', criteria)
             self.assertIn('sewage', criteria)
+            # engineered drainage and other non-wellbeing water is excluded
+            self.assertIn('canal', criteria)
+            self.assertIn('drain', criteria)
+            self.assertIn('ditch', criteria)
+            self.assertIn('derelict_canal', criteria)
+            self.assertIn('basin', criteria)
+            self.assertIn('salt_pond', criteria)
+            self.assertIn('shoal', criteria)
+            self.assertIn('fishpond', criteria)
+            self.assertIn('permit', criteria)
 
         # the built-in node layer variants, and the SQL each derives
         variants = osa.public_open_space_variants({})  # empty region config
@@ -1363,6 +1379,25 @@ class tests(unittest.TestCase):
         )
         self.assertIn('wastewater treatment plants', blue_page[2])
         self.assertIn('rivers', blue_page[2])
+        self.assertIn('Canals, drains, ditches', blue_page[2])
+        self.assertIn('are excluded', blue_page[2])
+
+    def test_0_23a_flood_reporting_switch(self):
+        """Flood risk reporting is opt-in and off by default."""
+        sys.modules.setdefault('ghsci', sys.modules['subprocesses.ghsci'])
+        import _utils
+
+        self.assertFalse(_utils._include_flood_risk({'reporting': {}}))
+        self.assertFalse(
+            _utils._include_flood_risk(
+                {'reporting': {'include_flood_risk': False}},
+            ),
+        )
+        self.assertTrue(
+            _utils._include_flood_risk(
+                {'reporting': {'include_flood_risk': True}},
+            ),
+        )
 
     def test_0_24_health_services_destinations(self):
         """Health services include pathology, eye/ear and radiology locations."""

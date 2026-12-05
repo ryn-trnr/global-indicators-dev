@@ -171,11 +171,11 @@ areas_of_interest:
     licence: CC BY 4.0
 ```
 
-Custom blue space is appended to the OpenStreetMap derived layer rather than replacing it, and re-running the analysis replaces what a previous run appended rather than duplicating it.  Polygons are sampled along their exterior ring and linear features along their length, so that walking access to a lake shore or a canal bank is measured exactly as access to any other destination is.
+Custom blue space is appended to the OpenStreetMap derived layer rather than replacing it, and re-running the analysis replaces what a previous run appended rather than duplicating it.  Polygons are sampled along their exterior ring and linear features along their length, so that walking access to a lake shore or a river bank is measured exactly as access to any other destination is.
 
 Blue space also attributes the open space areas near it: `aos_ha_water` records the water within an area, and `aos_blue_distance_m` the distance from it to the nearest blue space.  Both are available in the study region database and to [`public_open_space_variants`](#public_open_space_variants).
 
-Blue space produces its own access indicator, reported as `pct_access_400m_blue_space_score` at the grid scale and `pop_pct_access_400m_blue_space_score` for the population-weighted city estimate.  It measures walking access to the edge of the nearest water body, canal bank or shoreline point.  Swimming pools, water parks, glaciers, wastewater treatment plants and water works, water tagged as wastewater or sewage, and private or otherwise inaccessible water are excluded from the layer.
+Blue space produces its own access indicator, reported as `pct_access_400m_blue_space_score` at the grid scale and `pop_pct_access_400m_blue_space_score` for the population-weighted city estimate.  It measures walking access to the edge of the nearest water body or shoreline point.  Canals, drains, ditches, derelict canals, stormwater basins, salt ponds, swimming pools, water parks, glaciers, submerged rocks and shoals, wastewater treatment plants and water works, water tagged as wastewater or sewage, and private or otherwise inaccessible water are excluded from the layer.  Water quality is not assessed.
 
 ### `public_open_space_variants`
 

@@ -628,6 +628,8 @@ def generate_resources(  # noqa: C901
         access_distance_m=access_distance(r),
         gentle_network=bool((r.config.get('network') or {}).get('elevation')),
     )
+    if not _include_flood_risk(r):
+        spatial_maps.pop('pct_flood_risk', None)
     ## constrain extreme outlying walkability for representation
     gdf_grid['all_cities_walkability'] = gdf_grid[
         'all_cities_walkability'
@@ -3309,6 +3311,18 @@ def _network_data_source_citations(r):
     return '\n\n'.join(paragraphs)
 
 
+def _include_flood_risk(r):
+    """Whether the flood prone areas indicator is reported in PDF outputs.
+
+    Reporting flood risk is opt-in: the indicator is omitted unless a region
+    explicitly sets ``reporting.include_flood_risk: true``.  The underlying
+    flood data and indicator estimates are not affected by this setting.
+    """
+    config = getattr(r, 'config', r)
+    reporting = config.get('reporting') or {}
+    return bool(reporting.get('include_flood_risk', False))
+
+
 def _flood_data_source_citation(r):
     """Citation text for the configured flood prone area dataset."""
     flood = r.config.get('flood') or {}
@@ -3395,13 +3409,14 @@ def _pdf_insert_citation_page(pdf, pages, phrases, r):
             network_sources,
             'Urban features:',
         )
-    flood_source = _flood_data_source_citation(r)
-    if flood_source:
-        template['citations'] = _insert_after_paragraph(
-            template['citations'],
-            flood_source,
-            'Urban features:',
-        )
+    if _include_flood_risk(r):
+        flood_source = _flood_data_source_citation(r)
+        if flood_source:
+            template['citations'] = _insert_after_paragraph(
+                template['citations'],
+                flood_source,
+                'Urban features:',
+            )
     GHSCIC = f'Global Observatory of Healthy and Sustainable Cities {year}'
     end_matter = (
         f'{edited}\n\n{translation}\n\n{other_credits}\n\n{GHSCIC}'.format(
@@ -4338,12 +4353,13 @@ AGE_FRIENDLY_INDICATOR_PAGES = [
         76,
         'Access to blue space',
         'Residential access within 400m of blue space mapped in '
-        'OpenStreetMap, including rivers, streams, canals, drains, ditches, '
-        'lakes, ponds, reservoirs, wetlands, bays, beaches, marinas and '
-        'open-water swimming areas. Swimming pools, water parks, glaciers, '
-        'wastewater treatment plants and water works, water tagged as '
-        'wastewater or sewage, and private or otherwise inaccessible water '
-        'are excluded.',
+        'OpenStreetMap, including rivers, streams, lakes, ponds, reservoirs, '
+        'wetlands, bays, beaches, marinas and open-water swimming areas. '
+        'Canals, drains, ditches, derelict canals, stormwater basins, salt '
+        'ponds, swimming pools, water parks, glaciers, submerged rocks and '
+        'shoals, wastewater treatment plants and water works, water tagged '
+        'as wastewater or sewage, and private or otherwise inaccessible '
+        'water are excluded.',
         'pct_access_400m_blue_space_score',
         'map',
     ),
@@ -4895,6 +4911,8 @@ def _osm_destination_definitions_summary():
 def _pdf_insert_flood_risk_page(pdf, pages, phrases, r):
     """Add the flood risk page at the end of the report."""
     if 'spatial' not in r.config['pdf']['report_template']:
+        return pdf
+    if not _include_flood_risk(r):
         return pdf
     flood = r.config.get('flood') or {}
     if not flood:

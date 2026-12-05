@@ -513,8 +513,8 @@ DESTINATION_PHRASES = {
         '(source: OpenStreetMap)'
     ),
     'blue_space': (
-        'an accessible blue space -- a river, stream, canal, drain, lake, '
-        'pond, reservoir, wetland, bay, beach or coastal water (source: '
+        'an accessible blue space -- a river, stream, lake, pond, reservoir, '
+        'wetland, bay, beach, marina or open-water swimming area (source: '
         'OpenStreetMap or custom data)'
     ),
     'public_green_space': (
