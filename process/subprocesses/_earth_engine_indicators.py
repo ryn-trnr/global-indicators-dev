@@ -2039,9 +2039,22 @@ def _guhvi_analysis_attempt(  # noqa: C901
         )
 
     # Fetch the output grid once and convert it to a local metric GeoDataFrame
-    # (its geometry and cell labels match the previous pipeline).
+    # (its geometry and cell labels match the previous pipeline).  Earth
+    # Engine limits getInfo() responses to 5,000 features, so fetch the grid
+    # in pages to support the finer 100 m analysis grid.
+    grid_features = []
+    page_size = 4000
+    offset = 0
+    while True:
+        page = grid.toList(page_size, offset).getInfo()
+        if not page:
+            break
+        grid_features.extend(page)
+        if len(page) < page_size:
+            break
+        offset += len(page)
     grid_gdf = gpd.GeoDataFrame.from_features(
-        grid.getInfo()['features'],
+        grid_features,
         crs='EPSG:4326',
     ).to_crs(crs_metric)
     grid_gdf['label'] = grid_gdf['label'].astype('int64')
