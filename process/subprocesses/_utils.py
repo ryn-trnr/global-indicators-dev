@@ -497,7 +497,7 @@ def evaluate_threshold_pct(
     return percentage
 
 
-def generate_resources(
+def generate_resources(  # noqa: C901
     r,
     gdf_city,
     gdf_grid,
@@ -744,7 +744,24 @@ def generate_resources(
         )
         print(f"  {file.replace(config['region_dir'], '')}")
 
-        # 4. Global Urban Heat Vulnerability Index map
+        # 4. Population exposed to land surface temperature at or above 35 C
+        file = f'{figure_path}/lst_exposure_35c_{locale}_no_label.jpg'
+        if not os.path.exists(file):
+            ee_lst_exposure_map(
+                r=r,
+                gdf_boundary=gdf_city,
+                path=file,
+                width=fpdf2_mm_scale(88),
+                height=fpdf2_mm_scale(80),
+                dpi=300,
+                phrases=phrases,
+                locale=locale,
+                locale_profile=locale_profile,
+                basemap=config['reporting']['study_region_context_basemap'],
+            )
+            print(f"  {file.replace(config['region_dir'], '')}")
+
+        # 5. Global Urban Heat Vulnerability Index map
         file = (
             f'{figure_path}/global_urban_heat_vulnerability_index_{locale}.jpg'
         )
@@ -1918,6 +1935,142 @@ def ee_heat_exposure_map(
 
     fig.savefig(path, dpi=dpi)
     plt.close(fig)
+    return path
+
+
+def lst_exposure_stats(r, threshold=35.0):
+    """Population exposed to land surface temperature at or above a threshold.
+
+    Population cells are assigned to the 1 km GUHVI land surface temperature
+    cells containing their centroid.  The denominator is the population within
+    the area covered by the GUHVI layer, for which a land surface temperature
+    estimate is available.
+    """
+    population_grid = r.config.get('population_grid', 'population_100m_2025')
+    query = f"""
+    WITH pop_lst AS (
+        SELECT p.pop_est, l.lst
+          FROM {population_grid} p
+          JOIN guhvi_lst l
+            ON ST_Contains(l.geom, ST_Centroid(p.geom))
+    ), meta AS (
+        SELECT DISTINCT hottest_start_date,
+                        hottest_end_date,
+                        guhvi_composite_years
+          FROM guhvi_lst
+    )
+    SELECT COALESCE(SUM(pop_lst.pop_est), 0) AS total_population,
+           COALESCE(
+               SUM(pop_lst.pop_est)
+                   FILTER (WHERE pop_lst.lst >= {threshold}),
+               0
+           ) AS exposed_population,
+           CASE
+               WHEN COALESCE(SUM(pop_lst.pop_est), 0) > 0
+               THEN 100.0 * COALESCE(
+                   SUM(pop_lst.pop_est)
+                       FILTER (WHERE pop_lst.lst >= {threshold}),
+                   0
+               ) / SUM(pop_lst.pop_est)
+           END AS pct_exposed,
+           meta.hottest_start_date,
+           meta.hottest_end_date,
+           meta.guhvi_composite_years
+      FROM pop_lst
+      CROSS JOIN meta
+     GROUP BY meta.hottest_start_date,
+              meta.hottest_end_date,
+              meta.guhvi_composite_years
+    """
+    try:
+        result = r.get_df(query)
+    except Exception as e:
+        print(f'  Unable to calculate LST exposure indicator: {e}')
+        return None
+    if result is None or result.empty:
+        return None
+    row = result.iloc[0]
+    if pd.isna(row['pct_exposed']):
+        return None
+    return {
+        'threshold': threshold,
+        'total_population': float(row['total_population']),
+        'exposed_population': float(row['exposed_population']),
+        'pct_exposed': float(row['pct_exposed']),
+        'start_date': row['hottest_start_date'],
+        'end_date': row['hottest_end_date'],
+        'composite_years': row['guhvi_composite_years'],
+    }
+
+
+def _lst_exposure_period(start_date, end_date, composite_years):
+    """Format the hottest-period dates for the LST exposure caption."""
+    import datetime
+
+    start = datetime.date.fromisoformat(str(start_date))
+    end = datetime.date.fromisoformat(str(end_date))
+    start_month = start.strftime('%B')
+    end_month = end.strftime('%B')
+    if start.year == end.year:
+        year_label = str(start.year)
+    else:
+        year_label = f'{start.year}-{end.year}'
+    if start_month == end_month:
+        period = f'{start_month}, {year_label}'
+    else:
+        period = f'{start_month} to {end_month}, {year_label}'
+    if str(composite_years) == '1':
+        composite = 'target-year composite'
+    elif str(composite_years) == '5':
+        composite = 'five-year composite'
+    else:
+        composite = f'{composite_years}-year composite'
+    return f'{period}, {composite}'
+
+
+def ee_lst_exposure_map(
+    r,
+    gdf_boundary,
+    path,
+    width=fpdf2_mm_scale(88),
+    height=fpdf2_mm_scale(80),
+    dpi=300,
+    phrases=None,
+    locale='en',
+    locale_profile=None,
+    threshold=35.0,
+    basemap='satellite',
+):
+    """Map showing areas at or above the LST exposure threshold."""
+    from matplotlib.colors import ListedColormap
+
+    if phrases is None:
+        phrases = {'north arrow': 'N', 'km': 'km', 'locale': locale}
+    lst_gdf = r.get_gdf('guhvi_lst').copy()
+    lst_gdf['lst_exposure'] = (
+        lst_gdf['lst'] >= threshold
+    ).astype(int)
+    cmap = ListedColormap(['#6BAED6', '#D73027'])
+    spatial_dist_map(
+        gdf=lst_gdf,
+        gdf_boundary=gdf_boundary,
+        column='lst_exposure',
+        range=[0, 1],
+        label='',
+        tick_labels=[
+            f'Below {threshold:g}°C',
+            f'{threshold:g}°C or higher',
+        ],
+        cmap=cmap,
+        path=path,
+        width=width,
+        height=height,
+        dpi=dpi,
+        phrases=phrases,
+        locale=locale,
+        locale_profile=locale_profile,
+        basemap=basemap,
+    )
     return path
 
 
@@ -3265,6 +3418,7 @@ def _pdf_insert_climate_change_risk_reduction(pdf, pages, phrases, r):
         )
     )
     template.render()
+    pdf = _pdf_insert_lst_exposure_page(pdf, pages, phrases, r)
     if r.config['pdf']['report_template'] == 'policy_spatial_ee':
         template = FlexTemplate(pdf, elements=pages['23'])
     elif r.config['pdf']['report_template'] == 'spatial_ee':
@@ -3289,6 +3443,81 @@ def _pdf_insert_climate_change_risk_reduction(pdf, pages, phrases, r):
                 r.config['pdf']['locale'],
             ),
         )
+    )
+    template.render()
+    return pdf
+
+
+def _pdf_insert_lst_exposure_page(pdf, pages, phrases, r):
+    """Add a page reporting population exposed to LST at or above 35 C."""
+    if r.config['pdf']['report_template'] != 'spatial_ee':
+        return pdf
+    if not r.config.get('gee'):
+        return pdf
+    stats = lst_exposure_stats(r)
+    if stats is None:
+        print(
+            '  LST exposure indicator page skipped: no population and LST '
+            'data available.',
+        )
+        return pdf
+    figure = (
+        f"{r.config['pdf']['figure_path']}/"
+        f"lst_exposure_35c_{r.config['pdf']['locale']}_no_label.jpg"
+    )
+    if not os.path.exists(figure):
+        print(
+            "  LST exposure indicator page skipped: its map has not been "
+            'generated for this study region.',
+        )
+        return pdf
+    guhvi_page = next(
+        (
+            key
+            for key, elements in pages.items()
+            if any(
+                element.get('name')
+                == 'global_urban_heat_vulnerability_index'
+                for element in elements
+            )
+        ),
+        None,
+    )
+    if guhvi_page is None:
+        return pdf
+    elements = [dict(element) for element in pages[guhvi_page]]
+    renames = {
+        'guhvi_header': 'lst_exposure_header',
+        'guhvi_description': 'lst_exposure_description',
+        'global_urban_heat_vulnerability_index': 'lst_exposure_map',
+        'global_urban_heat_vulnerability_index_label': 'lst_exposure_label',
+    }
+    for element in elements:
+        if element.get('name') in renames:
+            element['name'] = renames[element['name']]
+    template = FlexTemplate(pdf, elements=elements)
+    pdf.add_page()
+    template['lst_exposure_header'] = (
+        'Population exposed to high land surface temperature'
+    )
+    template['lst_exposure_description'] = (
+        'Population living in areas where land surface temperature is '
+        '35°C or higher during the hottest period of the year.'
+    )
+    template['lst_exposure_map'] = figure
+    percent = _pct(
+        fnum(stats['pct_exposed'], '0.0', r.config['pdf']['locale']),
+        r.config['pdf']['locale'],
+    )
+    period = _lst_exposure_period(
+        stats['start_date'],
+        stats['end_date'],
+        stats['composite_years'],
+    )
+    template['lst_exposure_label'] = (
+        f'{percent} of the population in {phrases["city_name"]} live in '
+        'areas where the land surface temperature is 35°C or higher '
+        f'({period})'
     )
     template.render()
     return pdf
