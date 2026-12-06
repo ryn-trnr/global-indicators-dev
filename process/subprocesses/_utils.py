@@ -744,8 +744,8 @@ def generate_resources(  # noqa: C901
         )
         print(f"  {file.replace(config['region_dir'], '')}")
 
-        # 4. Population exposed to land surface temperature at or above 35 C
-        file = f'{figure_path}/lst_exposure_35c_{locale}_no_label.jpg'
+        # 4. Population exposed to land surface temperature at or above 40 C
+        file = f'{figure_path}/lst_exposure_{int(LST_EXPOSURE_THRESHOLD)}c_{locale}_no_label.jpg'
         if not os.path.exists(file):
             ee_lst_exposure_map(
                 r=r,
@@ -1938,7 +1938,10 @@ def ee_heat_exposure_map(
     return path
 
 
-def lst_exposure_stats(r, threshold=35.0):
+LST_EXPOSURE_THRESHOLD = 40.0
+
+
+def lst_exposure_stats(r, threshold=LST_EXPOSURE_THRESHOLD):
     """Population exposed to land surface temperature at or above a threshold.
 
     Population cells are assigned to the 100 m GUHVI land surface temperature
@@ -2038,7 +2041,7 @@ def ee_lst_exposure_map(
     phrases=None,
     locale='en',
     locale_profile=None,
-    threshold=35.0,
+    threshold=LST_EXPOSURE_THRESHOLD,
     basemap='satellite',
 ):
     """Map showing areas at or above the LST exposure threshold."""
@@ -3449,7 +3452,7 @@ def _pdf_insert_climate_change_risk_reduction(pdf, pages, phrases, r):
 
 
 def _pdf_insert_lst_exposure_page(pdf, pages, phrases, r):
-    """Add a page reporting population exposed to LST at or above 35 C."""
+    """Add a page reporting population exposed to LST at or above 40 C."""
     if r.config['pdf']['report_template'] != 'spatial_ee':
         return pdf
     if not r.config.get('gee'):
@@ -3463,7 +3466,7 @@ def _pdf_insert_lst_exposure_page(pdf, pages, phrases, r):
         return pdf
     figure = (
         f"{r.config['pdf']['figure_path']}/"
-        f"lst_exposure_35c_{r.config['pdf']['locale']}_no_label.jpg"
+        f"lst_exposure_{int(LST_EXPOSURE_THRESHOLD)}c_{r.config['pdf']['locale']}_no_label.jpg"
     )
     if not os.path.exists(figure):
         print(
@@ -3502,7 +3505,7 @@ def _pdf_insert_lst_exposure_page(pdf, pages, phrases, r):
     )
     template['lst_exposure_description'] = (
         'Population living in areas where land surface temperature is '
-        '35°C or higher during the hottest period of the year.'
+        f'{LST_EXPOSURE_THRESHOLD:g}°C or higher during the hottest period of the year.'
     )
     template['lst_exposure_map'] = figure
     percent = _pct(
@@ -3516,7 +3519,7 @@ def _pdf_insert_lst_exposure_page(pdf, pages, phrases, r):
     )
     template['lst_exposure_label'] = (
         f'{percent} of the population in {phrases["city_name"]} live in '
-        'areas where the land surface temperature is 35°C or higher '
+        f'areas where the land surface temperature is {stats["threshold"]:g}°C or higher '
         f'({period})'
     )
     template.render()
