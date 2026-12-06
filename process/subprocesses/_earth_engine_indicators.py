@@ -404,7 +404,7 @@ def get_study_region_ee_feature_collections(
     and fails with "Request payload size exceeds the limit: 10485760 bytes.".
     Simplifying the geometries locally (shapely) before conversion shrinks the
     serialized geometry significantly; a 100 m simplification has no practical
-    effect at the 50 m LPUGS raster resolution or the 1 km GUHVI grid.
+    effect at the 50 m LPUGS raster resolution or the 100 m GUHVI grid.
     A server-side ``.simplify(maxError=100)`` does not
     help here, as the full vertex set is transmitted regardless.
 
@@ -476,7 +476,7 @@ def lpugs_analysis(r):
     # Engine request that references it past the ~10 MiB payload cap ("Request
     # payload size exceeds the limit: 10485760 bytes").  Simplifying locally
     # before conversion keeps request payloads small (no impact at the 50 m
-    # LPUGS resolution or 1 km GUHVI grid); the original GeoDataFrames remain
+    # LPUGS resolution or 100 m GUHVI grid); the original GeoDataFrames remain
     # available for exact post-download masking.
     (
         urban_study_region_fc,
@@ -1180,32 +1180,12 @@ def _guhvi_analysis_attempt(  # noqa: C901
     # Define target year from config file
     target_year = r.config['year']
 
-    # Define the spatial resolution at 1km (1000m)
-    guhvi_scale = 1000
+    # GUHVI indicators are reported on a 100 m grid.
+    guhvi_scale = 100
 
     # Fetch coordinate reference system (CRS) from config file
     crs_metric = r.config['crs_srid']
     srid_int = int(crs_metric.split(':')[1])
-
-    # The default 1 km GUHVI grid is too coarse for small or fragmented study
-    # regions: reduceRegion/reduceRegions sample pixels by centroid, so a
-    # sub-kilometre or scattered geometry can fall entirely between 1 km grid
-    # cells, yielding null quintile thresholds and empty output tables even when
-    # the bounding box spans several square kilometres.  Downscale the analysis
-    # grid for small regions so they still produce valid GUHVI results.
-    small_region_threshold_km2 = 25
-    fine_guhvi_scale = 100
-    region_area_km2 = (
-        urban_study_region_gdf.to_crs(crs_metric).area.sum() / 1e6
-    )
-    if region_area_km2 < small_region_threshold_km2:
-        guhvi_scale = fine_guhvi_scale
-        print(
-            f'Study region area ({region_area_km2:.2f} km²) is below the '
-            f'{small_region_threshold_km2} km² threshold; using a finer '
-            f'{guhvi_scale} m GUHVI analysis grid so this small/fragmented '
-            'region still yields valid results (default is 1 km).',
-        )
 
     # Define function to make uniform grid
     def make_grid(geometry, scale):
@@ -1231,7 +1211,7 @@ def _guhvi_analysis_attempt(  # noqa: C901
     # Define geometry with margin error of 1
     geometry_1600m = urban_study_region_1600m_fc.geometry(1)
 
-    # Call function to create 1km x 1km grid
+    # Call function to create the GUHVI analysis grid
     grid = make_grid(geometry_1600m, guhvi_scale)
 
     # DEFINE DATA PREPARATION FUNCTIONS

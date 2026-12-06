@@ -1941,7 +1941,7 @@ def ee_heat_exposure_map(
 def lst_exposure_stats(r, threshold=35.0):
     """Population exposed to land surface temperature at or above a threshold.
 
-    Population cells are assigned to the 1 km GUHVI land surface temperature
+    Population cells are assigned to the 100 m GUHVI land surface temperature
     cells containing their centroid.  The denominator is the population within
     the area covered by the GUHVI layer, for which a land surface temperature
     estimate is available.

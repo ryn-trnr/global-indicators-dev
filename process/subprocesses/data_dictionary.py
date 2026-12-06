@@ -827,7 +827,7 @@ def _describe_urban_heat(variable):
     The measure itself is described by its phrase (see
     URBAN_HEAT_PHRASES); the scale at which it is summarised is carried
     by the Scale column, and the shared derivation (Earth Engine raster
-    analyses on a 1 km grid by default) by the category note.
+    analyses on a 100 m grid) by the category note.
     """
     match = re.fullmatch(
         r'(pop_)?(pct_)?(sp_)?urban_heat_(.+)',
@@ -1544,7 +1544,7 @@ REFERENCE_PATTERNS = {
 # Italic notes rendered beneath a category heading in the PDF.
 CATEGORY_NOTES = {
     URBAN_HEAT: (
-        'Derived from Earth Engine raster analyses on a 1 km grid by '
+        'Derived from Earth Engine raster analyses on a 100 m grid by '
         'default, following Turner et al. (2025), "Development and '
         'validation of the Global Urban Heat Vulnerability Index '
         '(GUHVI)", Urban Climate 64: 102716.  Inputs are aligned so '
