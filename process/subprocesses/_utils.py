@@ -2148,16 +2148,10 @@ def ee_lst_exposure_map(
         locale=locale,
         locale_profile=locale_profile,
         overlay=vulnerable_overlay,
-        overlay_sizes=(
-            vulnerable_overlay['vulnerable_population']
-            if vulnerable_overlay is not None
-            else None
-        ),
         overlay_colour='#6A1B9A',
-        overlay_alpha=0.55,
+        overlay_alpha=0.25,
         overlay_label=(
-            'Vulnerable population aged 65+ '
-            '(top quartile; bubble size)'
+            'Vulnerable population aged 65+ (top quartile)'
             if vulnerable_overlay is not None
             else None
         ),
