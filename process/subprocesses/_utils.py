@@ -1048,7 +1048,6 @@ def spatial_dist_map(
     overlay_colour='#8ECC3C',
     overlay_alpha=0.6,
     overlay_label=None,
-    overlay_sizes=None,
     basemap='satellite',
 ):
     """Spatial distribution maps using geopandas geodataframe."""
@@ -1128,51 +1127,14 @@ def spatial_dist_map(
         zorder=1,
     )
     if overlay is not None:
-        if overlay_sizes is not None:
-            points = overlay.copy()
-            points['geometry'] = points.geometry.representative_point()
-            points = points.set_geometry('geometry')
-            values = pd.to_numeric(overlay_sizes, errors='coerce').fillna(0)
-            max_value = values.max()
-            sizes = 2 + 60 * (
-                values / max_value if max_value > 0 else values * 0
-            )
-            ax.scatter(
-                points.geometry.x,
-                points.geometry.y,
-                s=sizes,
-                c=overlay_colour,
-                alpha=overlay_alpha,
-                edgecolors='none',
-                zorder=3,
-            )
-            if overlay_label is not None:
-                ax.text(
-                    0.01,
-                    0.95,
-                    mpl_text(overlay_label, locale_profile, wrap_width=45),
-                    transform=ax.transAxes,
-                    ha='left',
-                    va='top',
-                    fontsize=textsize - 2,
-                    color=overlay_colour,
-                    zorder=10,
-                    bbox={
-                        'facecolor': 'white',
-                        'alpha': 0.75,
-                        'edgecolor': 'none',
-                        'pad': 2,
-                    },
-                )
-        else:
-            add_plot_overlay(
-                ax,
-                overlay,
-                colour=overlay_colour,
-                alpha=overlay_alpha,
-                label=overlay_label,
-                locale_profile=locale_profile,
-            )
+        add_plot_overlay(
+            ax,
+            overlay,
+            colour=overlay_colour,
+            alpha=overlay_alpha,
+            label=overlay_label,
+            locale_profile=locale_profile,
+        )
     # scalebar
     add_scalebar(
         ax,
@@ -2069,36 +2031,6 @@ def _lst_exposure_period(start_date, end_date, composite_years):
     return f'{period}, {composite}'
 
 
-def vulnerable_population_by_cell(r):
-    """Return vulnerable population counts for each GUHVI cell.
-
-    The vulnerable population share (people aged 65+) is combined with the
-    100 m population grid to estimate the number of vulnerable residents in
-    each GUHVI cell.
-    """
-    population_grid = r.config.get('population_grid', 'population_100m_2025')
-    query = f"""
-    SELECT v.geom,
-           COALESCE(SUM(p.pop_est), 0) AS population,
-           COALESCE(
-               SUM(p.pop_est) * MIN(v.percent_popv) / 100.0,
-               0
-           ) AS vulnerable_population
-      FROM guhvi_popv v
-      LEFT JOIN {population_grid} p
-        ON ST_Contains(v.geom, ST_Centroid(p.geom))
-     GROUP BY v.geom
-    """
-    try:
-        vulnerable = r.get_gdf(query, geom_col='geom')
-    except Exception as e:
-        print(f'  Unable to calculate vulnerable population overlay: {e}')
-        return None
-    if vulnerable is None or vulnerable.empty:
-        return None
-    return vulnerable
-
-
 def ee_lst_exposure_map(
     r,
     gdf_boundary,
@@ -2121,13 +2053,6 @@ def ee_lst_exposure_map(
     lst_gdf['lst_exposure'] = (
         lst_gdf['lst'] >= threshold
     ).astype(int)
-    vulnerable = vulnerable_population_by_cell(r)
-    vulnerable_overlay = vulnerable
-    if vulnerable is not None and not vulnerable.empty:
-        cutoff = vulnerable['vulnerable_population'].quantile(0.75)
-        vulnerable_overlay = vulnerable[
-            vulnerable['vulnerable_population'] >= cutoff
-        ]
     cmap = ListedColormap(['#6BAED6', '#D73027'])
     spatial_dist_map(
         gdf=lst_gdf,
@@ -2147,14 +2072,6 @@ def ee_lst_exposure_map(
         phrases=phrases,
         locale=locale,
         locale_profile=locale_profile,
-        overlay=vulnerable_overlay,
-        overlay_colour='#6A1B9A',
-        overlay_alpha=0.25,
-        overlay_label=(
-            'Vulnerable population aged 65+ (top quartile)'
-            if vulnerable_overlay is not None
-            else None
-        ),
         basemap=basemap,
     )
     return path
