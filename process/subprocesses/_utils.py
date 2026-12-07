@@ -1131,9 +1131,10 @@ def spatial_dist_map(
         if overlay_sizes is not None:
             points = overlay.copy()
             points['geometry'] = points.geometry.representative_point()
+            points = points.set_geometry('geometry')
             values = pd.to_numeric(overlay_sizes, errors='coerce').fillna(0)
             max_value = values.max()
-            sizes = 8 + 160 * (
+            sizes = 2 + 60 * (
                 values / max_value if max_value > 0 else values * 0
             )
             ax.scatter(
@@ -2121,6 +2122,12 @@ def ee_lst_exposure_map(
         lst_gdf['lst'] >= threshold
     ).astype(int)
     vulnerable = vulnerable_population_by_cell(r)
+    vulnerable_overlay = vulnerable
+    if vulnerable is not None and not vulnerable.empty:
+        cutoff = vulnerable['vulnerable_population'].quantile(0.75)
+        vulnerable_overlay = vulnerable[
+            vulnerable['vulnerable_population'] >= cutoff
+        ]
     cmap = ListedColormap(['#6BAED6', '#D73027'])
     spatial_dist_map(
         gdf=lst_gdf,
@@ -2140,17 +2147,18 @@ def ee_lst_exposure_map(
         phrases=phrases,
         locale=locale,
         locale_profile=locale_profile,
-        overlay=vulnerable,
+        overlay=vulnerable_overlay,
         overlay_sizes=(
-            vulnerable['vulnerable_population']
-            if vulnerable is not None
+            vulnerable_overlay['vulnerable_population']
+            if vulnerable_overlay is not None
             else None
         ),
         overlay_colour='#6A1B9A',
-        overlay_alpha=0.45,
+        overlay_alpha=0.55,
         overlay_label=(
-            'Vulnerable population aged 65+ (bubble size)'
-            if vulnerable is not None
+            'Vulnerable population aged 65+ '
+            '(top quartile; bubble size)'
+            if vulnerable_overlay is not None
             else None
         ),
         basemap=basemap,
